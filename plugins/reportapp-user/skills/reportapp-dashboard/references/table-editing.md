@@ -168,6 +168,7 @@ Flat tables have a related effect: a row with a `rowFormula` (e.g. `Blackberry: 
 - **Matrix dimension cells** (a matrix cell holding a dimension key, `editType: 'dropdown'`).
 - Flat edit types other than input, textarea, dropdown, input-dropdown, toggle, monthpicker and btnSelect — e.g. `text` (the emoji picker column), `svg`, `customString`, forms in cells; and a column whose edit type is set by a cell condition to one of those.
 - **Adding or deleting rows** — `stage()` only changes existing cells. To add rows use `stageRows()` or `insertRows()`; to delete them `await removeRows()`, which leaves a server delete to the user's confirmation unless they asked for `{ confirm: true }` (`references/forms.md` § 7). Toolbar buttons such as copy-row are in § 8 there (`toolbar()`, `action()`).
+- **Notes on cells** — `stage()` writes values only. A cell's notes have their own calls, which save at once: `references/cell-notes.md`.
 - **Dropdown options filtered by other columns** — `stage()` checks a value against the cell's whole dimension, as paste does, not against a narrower dependent list.
 
 ---

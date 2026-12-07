@@ -97,7 +97,7 @@ The result:
 { opened: false, formId, reason }
 ```
 
-Always report `refused` and `missingRequired` to the user. `p.fillForm(formId, values, opts)` fills more fields of a form that is already open; `p.closeForm(formId)` closes it without submitting (a tab form stays on its tab with the edits thrown away, and one behind an Edit button leaves edit mode).
+Always report `refused` and `missingRequired` to the user. `p.fillForm(formId, values, opts)` fills more fields of a form that is already open; `p.closeForm(formId)` closes it without submitting (a tab form stays on its tab with the edits thrown away, and one behind an Edit button leaves edit mode; a tab form whose tab isn't shown has nothing to close). `switchTab(formId)` shows a tab form (`references/table-data.md` § 13).
 
 **Name the row on every call to an edit form.** `fillForm(formId, values, { row })` and `submitForm(formId, { row })` check that the open edit form holds that row (id or `{ field: value }`, as for `openForm`) and **refuse without touching anything** when it holds another — `reason: 'form "…" holds row 11 of "scheduler", not 23 - open that row with openForm(..., { row })'`. Without `{ row }` they act on whichever row the form shows. This matters most in master-detail layouts (a form that follows a table's selection), where an earlier `openForm` that did not reach its row, a user's click, or a refresh can leave a different record in the form. Passing `{ row }` to a form that edits no row (an add form) is refused too: `form "…" does not edit a row - leave out { row }`.
 
@@ -119,14 +119,17 @@ Give values the way a user would type them — the rules are the same as `stage(
 | cron (`editType: 'cron'`) | a 5-field expression, `'15 7 * * 1-5'` | as given — written through the cron builder, which redraws its fields, the description ("Kell 07:15, esmaspäevast reedeni") and the next runs. Not checked when filled: an invalid expression is refused by the form's own submit (`fields: ['schedule']`) |
 | text / textarea | plain text — `<` and `>` refused only on a line with `allowAngleBrackets: false` (every text line on builds before 2026-10-20) | as given |
 
-Not filled — left to the user, reported in `refused`: Excel uploads, button selects, display-only lines, fields filled by the system on submit (`systemGenerated`), and fields that are not editable or are locked. A table field whose grid is a table of its own on the page (`tableConfigRefId`) is refused with a pointer to `stage` / `stageRows` / `removeRows` on that table.
+Not filled — left to the user, reported in `refused`: Excel-only uploads, button selects, display-only lines, fields filled by the system on submit (`systemGenerated`), and fields that are not editable or are locked. A table field whose grid is a table of its own on the page (`tableConfigRefId`) is refused with a pointer to `stage` / `stageRows` / `removeRows` on that table.
+
+**Upload fields that take JSON** (builds from 2026-12-02 on; `form(id).fields` shows them `fillable` with a `fillWith`): give the JSON content itself — an array or object, or a JSON string — and it goes into the upload as a `.json` file, read on submit exactly as a file the user picked. The fill reports `{ field, file, items }`; `form(id).fields` shows the file name as `value`. Build the content in the page and pass it straight in: no file, no base64, no `change` events on the input. On older builds every upload is refused.
 
 ### Refusal reasons
 
 | `reason` | Means |
 |---|---|
 | `no such field - see tablixPreview.form` | Unknown `valueField`, or a label that is not unique |
-| `a file upload - left to the user`, `a table of its own on the page - …`, `display only`, `not editable`, `filled in by the system on submit (…)` | The field cannot be filled (above) |
+| `an Excel file upload - left to the user` (older builds: `a file upload - …`), `a table of its own on the page - …`, `display only`, `not editable`, `filled in by the system on submit (…)` | The field cannot be filled (above) |
+| `no value given - an upload field takes the JSON content`, `the upload field is not drawn` | A JSON upload given nothing, or its form row is not shown |
 | `a table field takes an array of rows … or { remove, update, add }` | A table field given something else |
 | `row not found in "<table>"` | A table-field row reference matched nothing (or more than one row) |
 | `field is locked` | Locked by a condition group or the form's locked state |
@@ -136,6 +139,15 @@ Not filled — left to the user, reported in `refused`: Excel uploads, button se
 | `the control did not take the value (stored: …)` | Written but read back differently — tell the user, do not retry blindly |
 
 **A refusal does not hold back `submitForm()`.** `fillForm` and `submitForm` are separate calls: `submitForm` runs the form's own submit on whatever the form holds and returns `submitted: true` — a field that `fillForm` (or `openForm`) refused just keeps its old value, and nothing in the submit result says so. Only the internal open-and-submit path behind `insertRows` and `comment({ submit: true })` stops on `refused` / `missingRequired`. So when the user has asked for a submit: check the fill's `refused` and `missingRequired` first and stop if either is non-empty, and after the submit read the record back (`form(id).fields` → `value`, or the table's `data()`) before reporting that it changed.
+
+**A submit that stops to ask the user** (builds from 2026-12-02 on). Some forms show a confirmation dialog before they save, e.g. with the changes a save would make. `submitForm` then returns at once, without answering it:
+
+```js
+{ submitted: false, waiting: 'the user is asked to confirm - their answer finishes the submit',
+  confirmation: { title, text, buttons: ['Tühista', 'Uuenda'], issues, data } }
+```
+
+`text` is the dialog's text, `issues` the warnings it lists, and `data` what it asks about as plain data when the page gives it. Report it to the user and **let them press the button** — never click it yourself; their answer finishes or cancels the submit. `tablixPreview.confirmation()` reads the open dialog the same way at any time (`null` when none is open); after the user answers, read the record back. When the page refuses before asking (blocking errors), `submitForm` returns `submitted: false` with the reasons in `reason`. On older builds `submitForm` waits until the user answers.
 
 `opened: false` reasons: the unapplied-filters question (above); `its selection requirements are not met` (see `needs`); `select exactly one row of "…" to edit - pass { row }`; `row …` / `parent not found in "…"` (the reference matched nothing or more than one row); `this form submits as soon as it is opened …`; `an Excel import needs a file from the user …`; `this form is drawn inside table rows …`.
 
@@ -156,7 +168,7 @@ Matrix cells are addressed like `stage()` (`references/table-editing.md` § 4); 
 
 ## 6. Comments in a thread — `comment()`
 
-A discussion thread is a hierarchical table of messages with an add-row form, like the "Sõnumid" panel (table `thread`). Its form sends the selected matrix cells, which is how a message belongs to the cells it is about:
+A discussion thread is a hierarchical table of messages with an add-row form, like the "Sõnumid" panel (table `thread`). Its form sends the selected matrix cells, which is how a message belongs to the cells it is about. A **note on a cell** — the triangle in the cell's corner — is something else, with its own calls: `references/cell-notes.md`.
 
 ```js
 // after staging changes, explain them on those cells - left open for the user to send
@@ -227,7 +239,7 @@ Both `insertRows` forms submit — section 1 applies.
 ```js
 JSON.stringify(p.toolbar('scheduler'));
 // { table: 'scheduler', drawn: true, buttons: [
-//   { action: 'refresh',     label: 'Uuenda andmed',        use: 'action' },
+//   { action: 'refresh',     label: 'Uuenda andmed',        use: 'refresh' },
 //   { action: 'add-row',     label: 'Lisa uus',             use: 'openForm (opensFrom addRow) / insertRows / stageRows' },
 //   { action: 'clone-row',   label: 'Kopeeri rida',         use: 'action' },
 //   { action: 'delete-rows', label: 'Kustuta valitud read', use: 'removeRows' },
@@ -239,10 +251,10 @@ A button is listed when the page offers it to this user — also when a narrow c
 | `use` | Means |
 |---|---|
 | `action` | Run it with `action()` (below) |
-| a call name (`removeRows`, `openForm …`, `stage`) | That call already does it, with checks and a result — use it instead |
+| a call name (`removeRows`, `openForm …`, `stage`) | That call already does it, with checks and a result — use it instead. The search buttons say `search / setSearch` and `clearSearch`, a card table's *Sort* button `sort / setSort / clearSort`, the cog `setup / setSetup / resetSetup` and the freeze buttons `setSetup ({ freeze })` (`references/filters.md` §§ 7–8, 10), the refresh button `refresh` (§ 12) and the export button `exportTable` (`references/table-data.md` § 17). On builds before 2026-11-25 the refresh button read `action` and the export button `screen only` |
 | `needs a file from the user` | Excel import — point the user to the button |
-| `not callable yet - starts a move the user finishes` | `move-up`/`move-down`/`level-up`/`level-down` — leave to the user |
-| `screen only` | Changes only what is on screen (search bar, setup, full screen, hide) |
+| `moveRows (up)` … `moveRows (right)`, `drill (up)` … | The move buttons (`move-up`, `move-down`, `level-up`, `level-down`) are `moveRows`, or `placeRows` to put rows at a place in one step; the drill buttons are `drill` (`references/table-data.md` §§ 14–15). On a table edited behind its Edit button, the move buttons are listed only in edit mode, but `moveRows` / `placeRows` switch it on themselves. On older builds this row reads `not callable yet` — leave the move to the user |
+| `screen only` | Changes only what is on screen (list view, full screen, hide) |
 
 **A table drawn inside a form has no toolbar of its own.** The card shows the form, and its Save / refresh are the form's. `toolbar()` then returns `buttons: []` with `belongsTo: { type: 'form', id }` and a reason pointing to `submitForm` (save) and `closeForm` (throw changes away). `drawn: false` means the table's card is not visible.
 
@@ -250,7 +262,6 @@ A button is listed when the page offers it to this user — also when a narrow c
 
 | `name` | Does | Writes to the server |
 |---|---|---|
-| `refresh` | Reloads the table's data | no |
 | `clone-row` | Copies the selected row — pass `{ row }` to select it first | **yes** — the copy is created at once |
 | `save-changes` | The toolbar Save: sends the table's unsaved changes | **yes** |
 | `reset-table` | Throws the table's unsaved changes away | no |
@@ -259,6 +270,8 @@ A button is listed when the page offers it to this user — also when a narrow c
 `{ row }` (id or `{ field: value }`) selects that row first, as a click does. Returns `{ done: true, action, rows, added }` — `added` lists the ids of rows that appeared (the clone's new id). Refusals: `"<name>" is not on the toolbar of "<table>" for this user`, `"<name>" is not run through action - use: …`, `"<name>" is disabled right now` (for `clone-row`: select a row, or pass `{ row }`), and the `row …` reasons of `openForm`.
 
 `clone-row` and `save-changes` write — section 1 applies: only when the user asked for it.
+
+*Refresh* is `refresh()` (`references/filters.md` § 12), not `action()`: since 2026-11-25 `action(table, 'refresh')` is refused with `use: refresh`. On older builds, where `refresh()` is missing, `action(table, 'refresh')` still reloads the table.
 
 ---
 
