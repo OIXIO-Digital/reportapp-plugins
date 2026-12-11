@@ -301,36 +301,6 @@ const f = await window.tablixPreview.frd('finTablix'); // a matrix's tableId, an
 
 ---
 
-## 12. A cell's links — `links()` / `openLink()`
-
-Some columns carry **links in their right-click menu** — "Kauba kaart" on a Kaup cell opening the item in Business Central, say. `links()` gives them as URLs filled in from the row, the way the menu builds them; `openLink()` opens one, as picking it does. "Open this item in BC", "give me the link to PK-2XL's card", "which columns link somewhere?". **Never right-click a cell for this**: the menu shows the links only with exactly one cell selected.
-
-```js
-const p = window.tablixPreview;
-p.links('flatTablix');
-// { table, columns: [{ column: 'dimensionIds.item', header: 'Kaup', source: 'column', links: [{ name: 'Kauba kaart', link: '…[[dimensionIds.item]]…' }] },
-//                    { column: 'dimensionIds.cust', header: 'Klient', source: 'rows', rows: 12 }] }
-p.links('flatTablix', { row, column: 'Kaup' });
-// { table, row, links: [{ column, header, links: [{ name: 'Kauba kaart', url: 'https://…IS \'PK-2XL\'' }, …] }] }
-p.openLink('flatTablix', { row, column: 'Kaup', link: 'Kauba kaart' });   // or link: 0; → { …, url, blocked }
-```
-
-- **Builds:** probe `typeof window.tablixPreview?.links === 'function'`; missing means the build predates it. Not admin-gated; read-only — opening a link changes nothing on the page.
-- **Where links come from:** `source: 'column'` — configured on the column, the same links on every row with the row's values put in; `source: 'rows'` — the data gives some rows links of their own (`rows` counts them), so ask per row. A column with its own links ignores links the rows carry, as the menu does.
-- **`row`** as `stage()` takes it: a flat table's row id or `{ field: value }` picking one row; a matrix row's `id`, path or unique label from `data()`. **`column`** by field or unique header name — a matrix's row fields (Kaup, Klient) too; `'(row header)'` for a hierarchical matrix's row header. Without `column`, every column of that row with links.
-- **Prefer giving the URL** in your answer — the user clicks it. Use `openLink` when they asked you to open it; `blocked: true` means the browser stopped the new tab, so give the URL instead.
-
-| Thrown | Means |
-|---|---|
-| `row not found`, `row reference matches more than one row` | pick the row by its id from `data()` |
-| `column "…" not found - see tablixPreview.links`, `is ambiguous - use its field` | as it says |
-| `a column needs a row` | `links(t, { column })` alone isn't taken — give the row too, or no column for the overview |
-| `link "…" not found - the cell offers …`, `matches more than one link - use its index` | pick from the list it names |
-
-Report it as a link with its name: "[Kauba kaart — PK-2XL](https://…)".
-
----
-
 ## 13. A card's tabs — `cards()` / `switchTab()`
 
 A card can hold several tables, forms and charts as **tabs**, and shows one at a time. A table on a tab that isn't shown has not loaded: `data()` reads 0 rows from it. `switchTab()` does what clicking the tab does and returns once the new element has loaded. "Show the Teine tab", "open the chart", "what's in the log tab?". **Never click the tab.**
@@ -529,12 +499,12 @@ Report it in one line: "The chart now shows *Tegelik* only, for *Tööjõumaksud
 
 ## 17. Exporting a table to Excel — `exportTable()`
 
-What the export button on a table's card does: the table as the user sees it goes into an `.xlsx` file, which the browser downloads. "Export this to Excel", "give me the table as a file", "download Tellimused". **Never click the export button.**
+What the export button on a table's card does: the table as the user sees it goes into an `.xlsx` file, which the user's browser saves. "Export this to Excel", "give me the table as a file", "save Tellimused as Excel". **Never click the export button.**
 
 ```js
 const p = window.tablixPreview;
 await p.exportTable('SisestusTest');
-// { table: 'SisestusTest', file: 'Sisestus Test.xlsx', rows: 86, columns: 22, downloaded: true }
+// { table: 'SisestusTest', file: 'Sisestus Test.xlsx', rows: 86, columns: 22, … }
 // { …, unsavedNotInFile: true }   - the table has unsaved changes, which the file leaves out
 ```
 
@@ -542,7 +512,7 @@ await p.exportTable('SisestusTest');
 - **What goes in** is what the button writes: the columns the user shows, in their order, the rows as filtered, searched and sorted, a hierarchy's level column, a matrix with its column headers and total columns as on screen. The file is named after the table (its tab name, e.g. `Esimene.xlsx` for a matrix).
 - **`rows` / `columns`** count the sheet's rows and columns that hold a value, header rows included. They are missing in the rare case the count fails; the file is written all the same.
 - **Unsaved changes are not in the file.** The button exports the saved values, also while the user has typed or staged changes, and `unsavedNotInFile: true` says so. When the user wants their new values in the file, they save first (or `stage()` first and they press Save), then export.
-- **The download** goes to the user's browser, to wherever their downloads go. You get only the summary above. To answer questions about the data, use `data()` instead: the file is for the user.
+- **The file** is saved by the user's browser, in the folder it saves files to. You get only the summary above. To answer questions about the data, use `data()` instead: the file is for the user.
 - **A table on a tab that isn't shown:** `switchTab` to it first (section 13). The export button sits on the card of the table shown.
 
 | Thrown | Means |
@@ -555,5 +525,5 @@ await p.exportTable('SisestusTest');
 | `takes no options` | call it with the table only |
 | `no table "…". Available: …` | pick one from the list |
 
-Report it in one line: "Exported *Tellimused* to Tellimused.xlsx (89 rows) — it's in your downloads." Mention `unsavedNotInFile` when it is set.
+Report it in one line: "Exported *Tellimused* to Tellimused.xlsx (89 rows) — your browser has saved it." Mention `unsavedNotInFile` when it is set.
 

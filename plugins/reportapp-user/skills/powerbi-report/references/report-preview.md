@@ -43,7 +43,7 @@ Never return the page's HTML, hrefs other than `link()`'s, or the report contain
 ```js
 await reportPreview.info()
 // { elementId, name, sharedReport, workspaceId, reportId, datasetId, datasetIdFrom,
-//   powerBiUrl: 'https://app.powerbi.com/groups/<ws>/reports/<rep>/<activePageName>',
+//   powerBiUrl: '<the report and active page in the Power BI service>',
 //   reportAppUrl, activePage: { name, displayName }, pages: [{ name, displayName, isActive }] }
 ```
 
@@ -269,7 +269,7 @@ A ReportApp URL that reopens this report with the view applied on load, through 
 
 ```js
 await reportPreview.link()
-// { url: 'https://…/reports/display?elementId=<id>&slicer=…', filters: 0, slicers: 4,
+// { url: '<this report in ReportApp, with ?slicer=…>', filters: 0, slicers: 4,
 //   omitted: ['page-level filters: …'] }
 ```
 

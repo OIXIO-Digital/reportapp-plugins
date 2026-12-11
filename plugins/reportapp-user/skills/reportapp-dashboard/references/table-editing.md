@@ -193,8 +193,10 @@ const days = [21, 19, 22, 21, 20, 20, 23, 20, 22, 22, 21, 21];   // working days
 const plan = { 'Põhipalk': () => 2800, 'Tööpäevi kuus': i => days[i % 12] };
 const d = window.tablixPreview.data('finTablix');
 const edits = [];
-d.rows.filter(r => r.editable && plan[r.label]).forEach(r =>
-  d.columns.forEach((c, i) => { if (r.editable.includes(c.label)) edits.push({ row: r.id, column: c.label, value: plan[r.label](i) }); }));
+d.rows.filter(r => r.editable && plan[r.label]).forEach(r => {
+  const valueFor = plan[r.label];
+  d.columns.forEach((c, i) => { if (r.editable.includes(c.label)) edits.push({ row: r.id, column: c.label, value: valueFor(i) }); });
+});
 ```
 
 (`Põhipalk` is not unique — using `r.id` from the filtered rows sidesteps that.)

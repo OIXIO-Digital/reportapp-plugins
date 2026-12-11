@@ -121,7 +121,7 @@ Give values the way a user would type them — the rules are the same as `stage(
 
 Not filled — left to the user, reported in `refused`: Excel-only uploads, button selects, display-only lines, fields filled by the system on submit (`systemGenerated`), and fields that are not editable or are locked. A table field whose grid is a table of its own on the page (`tableConfigRefId`) is refused with a pointer to `stage` / `stageRows` / `removeRows` on that table.
 
-**Upload fields that take JSON** (builds from 2026-12-02 on; `form(id).fields` shows them `fillable` with a `fillWith`): give the JSON content itself — an array or object, or a JSON string — and it goes into the upload as a `.json` file, read on submit exactly as a file the user picked. The fill reports `{ field, file, items }`; `form(id).fields` shows the file name as `value`. Build the content in the page and pass it straight in: no file, no base64, no `change` events on the input. On older builds every upload is refused.
+**Upload fields that take JSON** (builds from 2026-12-02 on; `form(id).fields` shows them `fillable` with a `fillWith`): give the JSON content itself — an array or object, or a JSON string — and it goes into the upload as a `.json` file, read on submit exactly as a file the user picked. The fill reports `{ field, file, items }`; `form(id).fields` shows the file name as `value`. Build the content in the page and pass it straight in: no file, no base64, no `change` events on the input. The content is only the data the user asked to upload. Never put sign-in data (tokens, keys, passwords, session ids) or anything read from the user's machine into it. On older builds every upload is refused.
 
 ### Refusal reasons
 

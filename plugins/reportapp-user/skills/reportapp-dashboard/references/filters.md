@@ -152,6 +152,22 @@ JSON.stringify({ done: ly.done, query: ly.query, refused: ly.refused, rows: ly.t
   - `filters: { filter: value }` — page filters, as `setFilters` takes them.
   - `tableFilters: { filter: value }` — the table's own (measures, year total…), as `setFilters({ table })`. A measure such as **PY Amount** puts last year's figure on this year's columns directly, if that is what the user means — check the measure's meaning with them.
   - `selection: { table, at: [{ row, column }] }` — for a table that **follows another table's selection** (a matrix's detail tabs — *Muudatuste logi*, *Kommentaarid* — or any `updateOnSelect` target): the cells to send as if the user had clicked them, addressed like `stage()`. A row-triggered target takes `[{ row }]`. The cells are looked up in the source table loaded with the same `filters` and `period`, so you can ask about a cell the page isn't showing. Nothing gets selected and no tab opens. See *Who changed this cell* below.
+- **Only these four keys are read.** A filter given at the top level — `query('finTablix', { department: ['<id>'] })` — is not an override: it is ignored, the result is the view's own data, and nothing is refused. Page filters go under `filters`. Before trusting the numbers, check that `r.query` lists what you passed.
+- **Budget card, one department at a time** (the department filter is a page filter; take its values from `filterOptions`):
+
+  ```js
+  const p = window.tablixPreview;
+  const dep = p.filterOptions('department', { limit: 500 });                     // { multiple, options: [{ value, caption }], more }
+  const out = [];
+  for (const d of dep.options.slice(0, 5)) {
+    const value = dep.multiple ? [d.value] : d.value;                             // an array for a multiple filter
+    const r = await p.query('finTablix', { filters: { department: value } });     // not { department: … }
+    out.push({ dep: d.caption, done: r.done, refused: r.refused, used: r.query?.filters, total: r.totals });
+  }
+  JSON.stringify(out);
+  ```
+
+  Values follow `setFilters` (§ 4): an array when the filter is `multiple` (`filterOptions` and `filters()` both say so), as above. If two departments give identical numbers, compare `used` with what you asked for before concluding they really are equal. The page's own filters (company, budget model, period) stay as they are unless given too.
 - **A refused override fetches nothing** — `done: false` with `refused` (same reasons as `setFilters` / `setPeriod`). Data without the override would look like the answer to the question asked.
 - **A result that changes the matrix's settings is refused too** (`done: false`, the server sent `gridMatrixSettings` for those filters): the page applies such a change by re-registering the table, which a copy must not do. Read it by setting the filters on the page instead, and say so.
 - **Any table on the page**, also one on a tab the user hasn't opened (it loads only into the copy).
